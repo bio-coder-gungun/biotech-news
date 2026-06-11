@@ -1,0 +1,15 @@
+name: biotech-news
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - pyyaml
+  - requests
+  - python-dateutil
+  - jinja2
+  - feedparser
+  - pip:
+      - anthropic>=0.40.0
+      - schedule>=1.2.0

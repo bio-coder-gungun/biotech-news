@@ -1,0 +1,103 @@
+# Biotech / Pharma News Curator — configuration
+#
+# The ANTHROPIC_API_KEY must be set in your environment:
+#   export ANTHROPIC_API_KEY="sk-ant-..."
+
+curator:
+  # Title shown in the header of each digest
+  title: "Biotech & Pharma Daily"
+  subtitle: "The latest in drugs, trials, patents & regulation"
+  # How many items, at most, to keep per category after fetching
+  max_items_per_category: 8
+  # Only keep items published within this many days
+  lookback_days: 7
+  # Where dated HTML digests are written
+  output_dir: "output"
+
+summarizer:
+  # Default per the claude-api guidance. Switch to claude-sonnet-4-6 or
+  # claude-haiku-4-5 here if you want cheaper/faster summaries.
+  model: "claude-opus-4-8"
+  # Effort for the summarization pass — low keeps it cheap and fast.
+  effort: "low"
+  max_tokens: 8000
+
+# Each source is fetched and tagged into a category. Categories drive the
+# coloured sections in the rendered HTML.
+#
+# kind: rss   -> parsed with feedparser
+# kind: ctgov -> ClinicalTrials.gov API v2 (query params under `params`)
+sources:
+  drug_approvals:
+    label: "Drug Approvals"
+    accent: "#1f9d55"   # green
+    feeds:
+      - kind: rss
+        name: "FDA — New Drug Approvals"
+        url: "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/drug-approvals-and-databases/rss.xml"
+      - kind: rss
+        name: "FDA — Press Announcements"
+        url: "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml"
+
+  clinical_trials:
+    label: "Clinical Trials"
+    accent: "#2563eb"   # blue
+    feeds:
+      - kind: ctgov
+        name: "ClinicalTrials.gov — recently updated industry trials"
+        params:
+          # Phase 2/3 interventional industry-sponsored studies, newest first
+          query.term: "AREA[StudyType]INTERVENTIONAL AND AREA[LeadSponsorClass]INDUSTRY"
+          filter.overallStatus: "RECRUITING,ACTIVE_NOT_RECRUITING,COMPLETED"
+          sort: "LastUpdatePostDate:desc"
+          pageSize: 25
+
+  patents:
+    label: "Patents Filed"
+    accent: "#7c3aed"   # purple
+    # Patents publish on a lag, so widen the window beyond the global default.
+    lookback_days: 120
+    feeds:
+      # Default: Google Patents — key-free, works out of the box. Note Google
+      # rate-limits aggressive use (returns HTTP 503); for a daily run this is
+      # fine, but if the section is often empty, switch to the PatentsView feed
+      # below for a more reliable, officially-supported source.
+      - kind: googlepatents
+        name: "Google Patents — recent biotech/pharma filings"
+        # A Google Patents search string. Tune the terms to your interests.
+        query: "(biotechnology OR pharmaceutical OR antibody OR mRNA OR \"gene therapy\" OR \"monoclonal\")"
+        num: 20
+
+      # Alternative: PatentsView (USPTO official API) — more reliable, needs a
+      # FREE key (separate from your Claude key) in PATENTSVIEW_API_KEY. Request
+      # one at https://patentsview.org/apis/keyrequest. Uncomment to enable.
+      # - kind: patentsview
+      #   name: "PatentsView — recent biotech/pharma grants"
+      #   query_text: "biotechnology pharmaceutical antibody therapy"
+      #   num: 20
+      #   since_days: 365
+
+  regulatory:
+    label: "Regulatory Landscape"
+    accent: "#d97706"   # amber
+    feeds:
+      - kind: rss
+        name: "NIH — News Releases"
+        url: "https://www.nih.gov/news-events/news-releases/feed.xml"
+      - kind: rss
+        name: "FDA — Medical Device Safety"
+        url: "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/medwatch/rss.xml"
+
+  industry_news:
+    label: "Industry News"
+    accent: "#475569"   # slate
+    feeds:
+      - kind: rss
+        name: "STAT News — Pharma"
+        url: "https://www.statnews.com/category/pharma/feed/"
+      - kind: rss
+        name: "Fierce Pharma"
+        url: "https://www.fiercepharma.com/rss/xml"
+      - kind: rss
+        name: "Fierce Biotech"
+        url: "https://www.fiercebiotech.com/rss/xml"

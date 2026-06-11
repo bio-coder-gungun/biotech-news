@@ -1,0 +1,67 @@
+name: Build & publish digest
+
+# Builds a fresh biotech/pharma digest and publishes it to GitHub Pages.
+#   - Runs every day at 07:00 UTC (cron is always UTC).
+#   - Can also be triggered by hand from the Actions tab (workflow_dispatch).
+#
+# The ANTHROPIC_API_KEY repo secret enables Claude-rewritten headlines/summaries.
+# If it is absent, the build still succeeds and falls back to raw source text.
+
+on:
+  schedule:
+    - cron: "0 7 * * *"   # daily at 07:00 UTC
+  workflow_dispatch:       # manual "Run workflow" button
+
+# Least-privilege token, plus the Pages deployment scopes.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Let a newer run supersede an in-flight one rather than queueing.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build digest
+        env:
+          # Optional — set this as a repo secret to enable Claude summaries.
+          # Without it the curator falls back to raw source text and still runs.
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m src.renderer
+
+      - name: Prepare site
+        # GitHub Pages serves index.html at the site root, so point it at latest.
+        run: cp output/latest.html output/index.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: output
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
